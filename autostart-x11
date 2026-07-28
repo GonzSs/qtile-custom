@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+
+COLORSCHEME=doom-one
+
+### AUTOSTART PROGRAMS ###
+dunst -conf "$HOME"/.config/dunst/"$COLORSCHEME" &
+xset s off s noblank -dpms r rate 200 35
+flameshot &
+picom --daemon &
+pipewire &
+pipewire-pulse &
+wireplumber &
+
+# Lock screen with slock on laptop lid close / system suspend
+pgrep -x xss-lock >/dev/null || xss-lock -- slock &
+
+sleep 1
+setxkbmap -layout us,latam -option grp:ctrls_toggle
+conky -c "$HOME"/.config/conky/qtile/01/"$COLORSCHEME".conf || echo "Couldn't start conky."
+sleep 1
+yes | /usr/bin/emacs --daemon &
+feh --bg-center /home/zalo/.backgrounds/street.png &
