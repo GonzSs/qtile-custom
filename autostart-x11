@@ -4,19 +4,37 @@ COLORSCHEME=doom-one
 
 ### AUTOSTART PROGRAMS ###
 dunst -conf "$HOME"/.config/dunst/"$COLORSCHEME" &
-xset s off s noblank -dpms r rate 200 35
+# Configure keyboard repeat rate: 200ms delay, 35 repeats/sec
+xset r rate 200 35
+
+# Screen idle and power management (DPMS):
+# - Activate X screensaver (triggering xss-lock/slock) after 10 minutes (600s)
+# - Standby display after 10m (600s), suspend display after 15m (900s), off after 20m (1200s)
+# (Elogind handles full system S3 suspend after 30m idle as configured in /etc/elogind/logind.conf)
+xset s 600 600
+xset +dpms
+xset dpms 600 900 1200
 flameshot &
 picom --daemon &
 pipewire &
 pipewire-pulse &
 wireplumber &
-
-# Lock screen with slock on laptop lid close / system suspend
-pgrep -x xss-lock >/dev/null || xss-lock -- slock &
-
-sleep 1
+udiskie -t -a &
+"$HOME"/.local/bin/usb-sounds &
+# "$HOME"/.local/bin/hk-salutation &
 setxkbmap -layout us,latam -option grp:ctrls_toggle
 conky -c "$HOME"/.config/conky/qtile/01/"$COLORSCHEME".conf || echo "Couldn't start conky."
 sleep 1
 yes | /usr/bin/emacs --daemon &
 feh --bg-center /home/zalo/.backgrounds/street.png &
+
+# Lock screen with slock on idle timeout, laptop lid close, or system suspend
+# Patched slock natively closes XSS_SLEEP_LOCK_FD after XSync (zero desktop flicker)
+pgrep -x xss-lock >/dev/null || xss-lock --transfer-sleep-lock -- slock &
+sleep 1
+
+# Polkit GUI agent for PAM / biometric authentication popups
+pgrep -f polkit-gnome-authentication-agent-1 >/dev/null || /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 &
+
+# Launch WhatRust
+pgrep -x whatrust >/dev/null || /home/zalo/.local/bin/whatrust &

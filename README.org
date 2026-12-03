@@ -1,5 +1,5 @@
 #+TITLE: Qtile Config
-#+AUTHOR: Derek Taylor & Gonzalo Sosa
+#+AUTHOR: Gonzalo Sosa
 #+PROPERTY: header-args :tangle config.py
 #+auto_tangle: t
 #+STARTUP: showeverything
@@ -32,8 +32,8 @@
 [[https://gitlab.com/dwt1/dotfiles/-/raw/master/.screenshots/dotfiles07-thumb.png]]
 
 Modified by Derek Taylor
-- My YouTube: [[http://www.youtube.com/c/DistroTube][http://www.youtube.com/c/DistroTube]]
-- My GitLab:  [[http://www.gitlab.com/dwt1/][http://www.gitlab.com/dwt1/]]
+- YouTube: [[http://www.youtube.com/c/DistroTube][http://www.youtube.com/c/DistroTube]]
+- GitLab:  [[http://www.gitlab.com/dwt1/][http://www.gitlab.com/dwt1/]]
 
 Further modified by ME, Gonzalo Sosa
 
@@ -92,7 +92,6 @@ mod = "mod4"              # Sets mod key to SUPER/WINDOWS
 myTerm = "wezterm"      # My terminal of choice
 myBrowser = "brave-origin-beta"       # My browser of choice
 myEmacs = "emacsclient -c -a 'emacs' " # The space at the end is IMPORTANT!
-
 #+END_SRC
 
 * Custom Functions
@@ -113,31 +112,36 @@ def minimize_all(qtile):
 def get_battery_info():
     import subprocess
     import re
+    import time
     try:
         acpi_out = subprocess.check_output("acpi -b", shell=True, text=True).strip()
         if not acpi_out:
             return "No Bat"
-        
-        # Regex corregida: ([^,]+) captura estados compuestos como "Not charging"
-        match = re.search(r"Battery \d+: ([^,]+), (\d+)%", acpi_out)
-        if not match:
+
+        # Capturar todas las baterías reportadas por acpi
+        matches = re.findall(r"Battery\s+(\d+):\s*([^,]+),\s*(\d+)%", acpi_out)
+        if not matches:
             return "Bat State Err"
-            
-        status = match.group(1).strip()
-        percent = int(match.group(2))
-        
+
+        # Alternar entre las baterías detectadas cada 30 segundos
+        cycle_sec = 30
+        idx = (int(time.time()) // cycle_sec) % len(matches)
+        bat_num, status, percent_str = matches[idx]
+        percent = int(percent_str)
+        status = status.strip()
+
         # Verificar si hay energía externa conectada usando acpi -a
         try:
             ac_out = subprocess.check_output("acpi -a", shell=True, text=True).strip()
             is_charging = "on-line" in ac_out
         except Exception:
-            is_charging = status in ("Charging", "Full")
-            
+            is_charging = any(s.strip() in ("Charging", "Full") for _, s, _ in matches)
+
         if is_charging:
             icon = '<span foreground="#e5c07b">󱐋</span>'
         else:
             icon = '<span foreground="#5c6370">󱐌</span>'
-            
+
         # Color según porcentaje
         if percent < 20:
             color = "#e06c75"
@@ -145,8 +149,11 @@ def get_battery_info():
             color = "#d19a66"
         else:
             color = "#98c300"
-            
-        return f"{icon} <span foreground=\"{color}\">{percent}%</span>"
+
+        # Etiqueta: mostrar "B0: " o "B1: " si hay más de una batería, omitir si solo hay una
+        prefix = f"B{bat_num}: " if len(matches) > 1 else ""
+
+        return f"{icon} <span foreground=\"{color}\">{prefix}{percent}%</span>"
     except Exception:
         return "Bat Err"
 
@@ -210,7 +217,8 @@ keys = [
     # Lanzador de aplicaciones (utiliza frame invisible y lo decora al vuelo)
     Key([mod], "space", lazy.spawn('emacsclient -cF "((name . \\"emacs-run-launcher\\")(visibility . nil))" -e "(dt/emacs-run-launcher)"'), desc='Run Launcher'),
     # Lanzador de capturas de pantalla
-    Key([], "Print", lazy.spawn('emacsclient -cF "((name . \\"emacs-screenshot-launcher\\")(visibility . nil))" -e "(my/screenshot-launcher)"'), desc='Screenshot Menu'),
+    Key([mod], "Print", lazy.spawn('emacsclient -cF "((name . \\"emacs-screenshot-launcher\\")(visibility . nil))" -e "(my/screenshot-launcher)"'), desc='Screenshot Menu'),
+    Key([], "Print", lazy.spawn("flameshot gui --path /home/zalo/Pictures/Screenshots/"), desc="Flameshot screenshots"),
     Key([mod], "w", lazy.spawn(myBrowser), desc='Web browser'),
     Key([mod], "b", lazy.hide_show_bar(position='all'), desc="Toggles the bar to show/hide"),
     Key([mod], "Tab", lazy.next_layout(), desc="Toggle between layouts"),
@@ -229,7 +237,7 @@ keys = [
     Key([mod], "j", lazy.layout.down(), desc="Move focus down"),
     Key([mod], "k", lazy.layout.up(), desc="Move focus up"),
     # Key([mod], "space", lazy.layout.next(), desc="Move window focus to other window"),
-
+    Key([mod], "u", lazy.spawn("/home/zalo/.local/bin/whatrust --toggle"), desc="Toggle WhatRust visibility"),
     # Move windows between left/right columns or move up/down in current stack.
     # Moving out of range in Columns layout will create new column.
     Key([mod, "shift"], "h",
@@ -296,7 +304,7 @@ keys = [
     # Key([mod, "control"], "a", lazy.spawn(myEmacs + "--eval '(emms-play-directory-tree \"~/Music/\")'"), desc='Emacs EMMS'),
     Key([mod, "control"], "b", lazy.spawn(myEmacs + "--eval '(ibuffer)'"), desc='Emacs Ibuffer'),
     Key([mod, "control"], "d", lazy.spawn(myEmacs + "~"), desc='Emacs Dired'),
-    # Key([mod, "control"], "y", lazy.spawn(myEmacs + "--eval '(erc)'"), desc='Emacs ERC'),
+    # Key([mod, "control"], "y", lazy.spawn(myEmacs + "--eval '(dt/emacs-run-planner .)'"), desc='Emacs Planner Org-Agenda'),
     Key([mod, "control"], "s", lazy.spawn(myEmacs + "--eval '(eshell)'"), desc='Emacs Eshell'),
     Key([mod, "control"], "e", lazy.spawn(myEmacs + "--eval '(+vterm/here nil)'"), desc='Emacs Vterm'),
     Key([mod, "control"], "w", lazy.spawn(myEmacs + "--eval '(eww \"html.duckduckgo.com\")'"), desc='Emacs EWW'),
@@ -317,6 +325,8 @@ keys = [
     Key(["control", "mod1"], "Left", lazy.screen.prev_group(), desc="Switch to previous workspace"),
     # Menú de contraseñas con rofi-pass
     # Key([mod], "p", lazy.spawn("keepassxc"), desc="Password menu")
+    Key([mod], "period", lazy.spawn("lup --zoom-in")),
+    Key([mod], "comma", lazy.spawn("lup --zoom-out")),
 ]
 
 #+end_src
@@ -364,7 +374,6 @@ for g in groups:
             Key(
                 [mod, "shift"],
                 g.name,
-                # HOYO DE APRENDIZAJE: ¿Qué variable de bucle debería ser aquí?
                 lazy.window.togroup(g.name, switch_group=False),
                 desc="Move focused window to group {}".format(g.name),
             ),
@@ -511,10 +520,10 @@ def init_widgets_list(include_tray=True):
                  fontsize = 14
                  ),
         widget.LaunchBar(
-                 progs = [("🦁", "brave-origin-beta", "Brave web browser"),
+                 progs = [("🌎", "firefox", "Firefox web browser"),
                           ("🚀", "wezterm", "Wezterm terminal"),
                           ("📁", "pcmanfm", "PCManFM file manager"),
-                          ("🎸", "vlc", "VLC media player")
+                          ("🔑", "keepassxc", "Password Manager")
                          ],
                  fontsize = 12,
                  padding = 5,
@@ -654,9 +663,14 @@ mouse = [
     # Drag(["mod1"], "Button1", lazy.window.set_position_floating(), start=lazy.window.get_position()),
     # Drag(["mod1"], "Button3", lazy.window.set_size_floating(), start=lazy.window.get_size()),
     # Click(["mod1"], "Button2", lazy.window.bring_to_front()),
+    Click(["mod1"], "Button2", lazy.widget["keyboardlayout"].next_keyboard()),
+    Click([], "Button8", lazy.screen.prev_group()),
+    Click([], "Button9", lazy.screen.next_group()),
 ]
 
 #+end_src
+
+#+RESULTS:
 
 * Window Rules
 #+begin_src python
@@ -688,6 +702,7 @@ floating_layout = layout.Floating(
         Match(title='Confirmation'),       # tastyworks exit box
         Match(title="emacs-run-launcher"), # dt/emacs-run-launcher
         Match(title="emacs-screenshot-launcher"),
+        Match(title="emacs-planner"),
         Match(title="pinentry"),           # GPG key password entry
         Match(title='Qalculate!'),         # qalculate-gtk
         Match(title="tastycharts"),        # tastytrade pop-out charts
@@ -696,10 +711,11 @@ floating_layout = layout.Floating(
         Match(wm_class="tasty.javafx.launcher.LauncherFxApp"), # tastytrade settings
         Match(wm_class="keepassxc"),       # KeePassXC password manager
         Match(wm_class="KeePassXC"),
+        Match(wm_class="localsend"),
     ]
 )
 auto_fullscreen = True
-focus_on_window_activation = "smart"
+focus_on_window_activation = "focus"
 reconfigure_screens = True
 
 # If things like steam games want to auto-minimize themselves when losing
